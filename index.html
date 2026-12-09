@@ -111,6 +111,49 @@
       transform: translate(-50%, -50%);
       animation: heartBurstFly 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
+    /* Feuille de lettre dépliée ("pavé") */
+    #letter-reader-modal {
+      position: fixed; inset: 0; z-index: 35;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(9, 9, 11, 0.35);
+      padding: 16px;
+    }
+    #letter-reader-modal.open {
+      display: flex;
+    }
+    .letter-sheet {
+      width: 100%;
+      max-width: 360px;
+      background: #fff9eb;
+      border: 3px solid #09090b;
+      box-shadow: 5px 5px 0px #09090b;
+      border-radius: 18px;
+      padding: 20px 18px 18px;
+      position: relative;
+      animation: letterPopIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes letterPopIn {
+      0% { transform: scale(0.84) rotate(-2deg); opacity: 0; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .letter-ruled-text {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      line-height: 1.65;
+      color: #09090b;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 24px,
+        rgba(9, 9, 11, 0.14) 24px,
+        rgba(9, 9, 11, 0.14) 25.5px
+      );
+      padding: 6px 4px;
+      margin: 10px 0 14px;
+    }
   </style>
 </head>
 <body>
@@ -147,6 +190,7 @@
       <div class="toon-btn rounded-full px-3.5 py-1.5 flex items-center gap-2.5">
         <span id="inspect-badge" class="font-comic text-xs font-bold text-rose-600">10 Déc.</span>
         <span id="inspect-title" class="font-comic font-bold text-sm text-zinc-900">pavé</span>
+        <button id="open-letter-btn" type="button" class="hidden px-2.5 py-1 rounded-full bg-rose-600 text-white font-comic text-xs font-bold border-2 border-zinc-900 active:scale-95 transition">Ouvrir</button>
         <button id="back-to-gifts-btn" type="button" aria-label="Retour" class="w-7 h-7 rounded-full bg-zinc-900 text-white flex items-center justify-center active:scale-90 transition">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -189,6 +233,23 @@
       <div id="reset-time-wrapper" class="hidden mt-2 text-center">
         <button id="reset-time-btn" type="button" class="font-comic text-[11px] font-bold text-zinc-500 hover:text-zinc-900">↺</button>
       </div>
+    </div>
+  </div>
+
+
+  <!-- Modale de lecture du pavé -->
+  <div id="letter-reader-modal" role="dialog" aria-modal="true" aria-label="Lettre">
+    <div class="letter-sheet">
+      <div class="flex items-center justify-between border-b-2 border-zinc-900 pb-2">
+        <span class="font-comic text-xs font-bold text-rose-600">10 Déc.</span>
+        <span class="font-comic text-sm font-bold text-zinc-900">pavé</span>
+        <button id="close-letter-btn" type="button" aria-label="Fermer la lettre" class="w-7 h-7 rounded-full bg-zinc-900 text-white flex items-center justify-center active:scale-90 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <p class="letter-ruled-text">du a moi angoissé et aux pleures en cacophonie je te spoil que le 31 decembre je  donnerais mon pavé d'amoureux que tu attends depuis un moment , joyeux anniversaire Louison</p>
     </div>
   </div>
 
@@ -708,6 +769,19 @@
       }
     }
 
+    const letterModal = $('letter-reader-modal');
+    function openLetterModal() {
+      if (!letterModal) return;
+      letterModal.classList.add('open');
+    }
+    function closeLetterModal() {
+      if (!letterModal) return;
+      letterModal.classList.remove('open');
+    }
+    $('open-letter-btn').addEventListener('click', openLetterModal);
+    $('close-letter-btn').addEventListener('click', closeLetterModal);
+    letterModal.addEventListener('click', e => { if (e.target === letterModal) closeLetterModal(); });
+
     function openGift(i) {
       if (state.active !== null) return;
       if (!isUnlocked(i)) { wobbleGift(i); return; }
@@ -720,6 +794,11 @@
       }
       $('inspect-badge').textContent = g.cfg.badge;
       $('inspect-title').textContent = g.cfg.title;
+      if (g.cfg.item === 'letter') {
+        $('open-letter-btn').classList.remove('hidden');
+      } else {
+        $('open-letter-btn').classList.add('hidden');
+      }
       hide($('gifts-ui')); show($('inspect-ui'));
       const c = inspectCam(i);
       flyTo(c.pos, c.target, 0.95);
@@ -727,9 +806,11 @@
     }
 
     function closeGift() {
+      closeLetterModal();
       if (state.active === null) return;
       gifts[state.active].inspTarget = 0;
       state.active = null;
+      $('open-letter-btn').classList.add('hidden');
       hide($('inspect-ui')); show($('gifts-ui'));
       flyTo(view.mainPos, view.mainTarget, 0.85);
       updateTimers();
@@ -746,7 +827,7 @@
       if (!downInfo) return;
       const moved = Math.hypot(e.clientX - downInfo.x, e.clientY - downInfo.y), dt = performance.now() - downInfo.t;
       downInfo = null;
-      if (moved < 8 && dt < 450 && state.active === null) {
+      if (moved < 8 && dt < 450) {
         const r = dom.getBoundingClientRect();
         ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
         raycaster.setFromCamera(ndc, camera);
@@ -755,7 +836,15 @@
           let o = h.object;
           if (!o.visible) continue;
           while (o && o.userData.giftIndex === undefined) o = o.parent;
-          if (o && o.visible) { openGift(o.userData.giftIndex); return; }
+          if (o && o.visible) {
+            const idx = o.userData.giftIndex;
+            if (state.active === null) {
+              openGift(idx);
+            } else if (state.active === idx && gifts[idx].cfg.item === 'letter') {
+              openLetterModal();
+            }
+            return;
+          }
         }
       }
     });
