@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Calendrier Surprise — Cartoon 2.5D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background-color: #ffffff;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #09090b;
+    }
+    h1, h2, .font-comic { font-family: 'Fredoka', sans-serif; }
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; touch-action: none; }
+
+    /* Fond blanc pur + petits cœurs & étoiles périodiques */
+    #bg-doodles {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    @keyframes popFloat {
+      0% { transform: translateY(10px) scale(0.3) rotate(-8deg); opacity: 0; }
+      25% { transform: translateY(0px) scale(1.05) rotate(4deg); opacity: 0.9; }
+      75% { transform: translateY(-10px) scale(1) rotate(-3deg); opacity: 0.85; }
+      100% { transform: translateY(-22px) scale(0.5) rotate(6deg); opacity: 0; }
+    }
+    @keyframes starBlink {
+      0%, 62%, 100% { transform: scale(0.2) rotate(0deg); opacity: 0; }
+      72% { transform: scale(1.15) rotate(15deg); opacity: 0.95; }
+      84% { transform: scale(0.95) rotate(-10deg); opacity: 0.85; }
+    }
+    .bg-heart {
+      position: absolute;
+      color: #f43f5e;
+      -webkit-text-stroke: 1.5px #09090b;
+      font-size: 18px;
+      line-height: 1;
+      animation: popFloat 4.2s ease-in-out infinite;
+    }
+    .bg-star {
+      position: absolute;
+      color: #f59e0b;
+      -webkit-text-stroke: 1.5px #09090b;
+      font-size: 20px;
+      line-height: 1;
+      animation: starBlink 6.5s ease-in-out infinite;
+    }
+
+    /* Boutons et cartes simplifiés : contour noir net + ombre franche */
+    .toon-btn {
+      background: #ffffff;
+      border: 2.5px solid #09090b;
+      box-shadow: 2.5px 2.5px 0px #09090b;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .toon-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 0.5px 0.5px 0px #09090b;
+    }
+    .gift-card {
+      background: #ffffff;
+      border: 2.5px solid #09090b;
+      box-shadow: 3px 3px 0px #09090b;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+    }
+    .gift-card:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px #09090b;
+    }
+    .gift-card.unlocked {
+      background: #fff1f2;
+    }
+
+    /* Petite explosion de cœurs à l'ouverture d'un cadeau */
+    #heart-burst-layer {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 20;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    @keyframes heartBurstFly {
+      0% {
+        transform: translate(-50%, -50%) translate(0, 0) scale(0.35) rotate(0deg);
+        opacity: 1;
+      }
+      70% {
+        opacity: 0.95;
+      }
+      100% {
+        transform: translate(-50%, -50%) translate(var(--dx, 0px), var(--dy, -120px)) scale(1.1) rotate(var(--rot, 25deg));
+        opacity: 0;
+      }
+    }
+    .burst-heart {
+      position: absolute;
+      left: var(--ox, 50vw);
+      top: var(--oy, 50vh);
+      color: #e11d48;
+      -webkit-text-stroke: 1.5px #09090b;
+      font-size: 22px;
+      line-height: 1;
+      transform: translate(-50%, -50%);
+      animation: heartBurstFly 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Petits cœurs & étoiles périodiques sur fond blanc -->
+  <div id="bg-doodles" aria-hidden="true">
+    <span class="bg-heart" style="top: 14%; left: 10%; animation-delay: 0s;">♥</span>
+    <span class="bg-heart" style="top: 26%; right: 12%; font-size: 15px; animation-delay: -1.4s;">♥</span>
+    <span class="bg-heart" style="top: 58%; left: 8%; font-size: 16px; animation-delay: -2.6s;">♥</span>
+    <span class="bg-heart" style="top: 72%; right: 10%; animation-delay: -0.8s;">♥</span>
+    <span class="bg-heart" style="top: 42%; left: 88%; font-size: 14px; animation-delay: -3.3s;">♥</span>
+
+    <span class="bg-star" style="top: 18%; left: 78%; animation-delay: -0.5s;">★</span>
+    <span class="bg-star" style="top: 66%; left: 18%; font-size: 17px; animation-delay: -3.1s;">★</span>
+    <span class="bg-star" style="top: 34%; left: 16%; font-size: 15px; animation-delay: -5.0s;">★</span>
+  </div>
+
+  <div id="canvas-container"></div>
+  <div id="heart-burst-layer" aria-hidden="true"></div>
+
+
+  <div class="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between px-4 pt-4 pb-5 sm:px-6 sm:pt-6 sm:pb-6">
+
+    <!-- Bouton code simplifié -->
+    <header class="flex items-center justify-end w-full max-w-md mx-auto pointer-events-auto">
+      <button id="open-code-modal-btn" type="button" aria-label="Code" class="toon-btn w-10 h-10 rounded-xl flex items-center justify-center text-zinc-900">
+        <svg id="key-icon-svg" class="w-4 h-4 transition-colors" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- Barre d'inspection simplifiée -->
+    <div id="inspect-ui" class="hidden w-full max-w-md mx-auto flex-col items-center pointer-events-auto">
+      <div class="toon-btn rounded-full px-3.5 py-1.5 flex items-center gap-2.5">
+        <span id="inspect-badge" class="font-comic text-xs font-bold text-rose-600">10 Déc.</span>
+        <span id="inspect-title" class="font-comic font-bold text-sm text-zinc-900">Amara top brandy melville ( blanc )</span>
+        <button id="back-to-gifts-btn" type="button" aria-label="Retour" class="w-7 h-7 rounded-full bg-zinc-900 text-white flex items-center justify-center active:scale-90 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3 boutons cadeaux simplifiés -->
+    <footer id="gifts-ui" class="w-full max-w-md mx-auto flex flex-col items-center pointer-events-auto">
+      <div class="grid grid-cols-3 gap-2 w-full">
+
+        <button id="card-0" data-index="0" type="button" class="gift-card rounded-xl px-2.5 py-2 flex flex-col items-center text-center">
+          <div class="flex items-center justify-between w-full mb-1">
+            <span class="font-comic text-[11px] font-bold text-rose-600">10 Déc.</span>
+            <span id="lock-icon-0" class="text-[11px]">[verrou]</span>
+          </div>
+          <div id="timer-0" class="font-comic font-bold text-xs text-zinc-900 tabular-nums leading-none">--j --h</div>
+        </button>
+
+        <button id="card-1" data-index="1" type="button" class="gift-card rounded-xl px-2.5 py-2 flex flex-col items-center text-center">
+          <div class="flex items-center justify-between w-full mb-1">
+            <span class="font-comic text-[11px] font-bold text-amber-600">25 Déc.</span>
+            <span id="lock-icon-1" class="text-[11px]">[verrou]</span>
+          </div>
+          <div id="timer-1" class="font-comic font-bold text-xs text-zinc-900 tabular-nums leading-none">--j --h</div>
+        </button>
+
+        <button id="card-2" data-index="2" type="button" class="gift-card rounded-xl px-2.5 py-2 flex flex-col items-center text-center">
+          <div class="flex items-center justify-between w-full mb-1">
+            <span class="font-comic text-[11px] font-bold text-emerald-600">31 Déc.</span>
+            <span id="lock-icon-2" class="text-[11px]">[verrou]</span>
+          </div>
+          <div id="timer-2" class="font-comic font-bold text-xs text-zinc-900 tabular-nums leading-none">--j --h</div>
+        </button>
+
+      </div>
+    </footer>
+  </div>
+
+  <!-- Modale code simplifiée -->
+  <div id="code-modal" class="fixed inset-0 z-30 hidden items-center justify-center bg-zinc-900/25 px-4">
+    <div class="toon-btn rounded-2xl p-3.5 w-full max-w-[240px]">
+      <form id="code-form" class="flex items-center gap-2">
+        <input id="code-input" type="text" autocomplete="off" placeholder="code" class="w-full px-3 py-2 rounded-xl bg-zinc-100 border-2 border-zinc-900 font-comic text-sm font-bold text-zinc-900 focus:outline-none focus:bg-white text-center tracking-widest" />
+        <button type="submit" aria-label="Valider" class="toon-btn w-9 h-9 shrink-0 rounded-xl !bg-amber-400 text-zinc-900 font-comic font-bold text-sm flex items-center justify-center">→</button>
+      </form>
+      <div id="reset-time-wrapper" class="hidden mt-2 text-center">
+        <button id="reset-time-btn" type="button" class="font-comic text-[11px] font-bold text-zinc-500 hover:text-zinc-900">↺</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Calendrier Surprise — Fond blanc + Cel-Shading & Contour noir bien marqué
+     */
+
+    const SECRET_CODE = 'coeur';
+
+    const GIFTS_CONFIG = [
+      { id: 0, badge: '10 Déc.', targetDate: new Date('2026-12-10T00:00:00'), title: 'Amara top brandy melville ( blanc )', item: 'top' },
+      { id: 1, badge: '25 Déc.', targetDate: new Date('2026-12-25T00:00:00'), title: 'video proj H1 Happrun 1080p', item: 'projector' },
+      { id: 2, badge: '31 Déc.', targetDate: new Date('2026-12-31T00:00:00'), title: 'pavé', item: 'letter' }
+    ];
+
+    const state = { bypassTime: false, active: null, tween: null };
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+    const easeInOut = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const easeOutBack = t => { t = clamp(t, 0, 1); const c1 = 1.6, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+    const moveToward = (v, target, step) => v < target ? Math.min(target, v + step) : Math.max(target, v - step);
+
+    // ==========================================
+    // 1. SCÈNE SUR FOND BLANC + CONTRASTE DBFZ
+    // ==========================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(0, 5.5, 9.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'default' });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    container.appendChild(renderer.domElement);
+
+    // Lumière abaissée mais avec un contraste fort pour des ombres cel-shading nettes sur fond blanc
+    const hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x334155, 0.42);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff7ed, 0.78);
+    sunLight.position.set(6, 9, 6);
+    scene.add(sunLight);
+
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.36);
+    rimLight.position.set(-7, 4, -5);
+    scene.add(rimLight);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.enablePan = false;
+    controls.minDistance = 3.0;
+    controls.maxDistance = 20;
+    controls.maxPolarAngle = Math.PI / 2 - 0.05;
+
+    // ==========================================
+    // 2. CEL-SHADING & CONTOUR NOIR BIEN VOYANT
+    // ==========================================
+    function createToonGradient() {
+      const c = document.createElement('canvas');
+      c.width = 4; c.height = 1;
+      const ctx = c.getContext('2d');
+      // 3 paliers nets : ombre marquée, ton moyen, lumière vive
+      ctx.fillStyle = '#47475e'; ctx.fillRect(0, 0, 1, 1);
+      ctx.fillStyle = '#c4c8d8'; ctx.fillRect(1, 0, 1, 1);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(2, 0, 2, 1);
+      const tex = new THREE.CanvasTexture(c);
+      tex.minFilter = THREE.NearestFilter;
+      tex.magFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+      return tex;
+    }
+    const toonGradient = createToonGradient();
+
+    const INK_COLOR = 0x050507;
+    const outlineMat = new THREE.MeshBasicMaterial({ color: INK_COLOR, side: THREE.BackSide });
+
+    function toonMat(color, opts = {}) {
+      return new THREE.MeshToonMaterial({
+        color,
+        gradientMap: toonGradient,
+        map: opts.map || null,
+        transparent: opts.transparent || false,
+        opacity: opts.opacity !== undefined ? opts.opacity : 1,
+        side: opts.side || THREE.FrontSide
+      });
+    }
+
+    // Contour noir épais et régulier autour de chaque volume
+    function addInkOutline(mesh, thickness = 0.042, trackList = null) {
+      const outline = new THREE.Mesh(mesh.geometry, outlineMat);
+      outline.scale.set(1 + thickness, 1 + thickness, 1 + thickness);
+      outline.raycast = () => {};
+      outline.userData.isOutline = true;
+      mesh.add(outline);
+      if (trackList) trackList.push(outline);
+      return outline;
+    }
+
+    function roundedBox(w, h, d, r, seg = 10) {
+      const g = new THREE.BoxGeometry(w, h, d, seg, seg, seg);
+      const pos = g.attributes.position;
+      const nrm = g.attributes.normal;
+      const hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r;
+      const v = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        c.set(clamp(v.x, -hx, hx), clamp(v.y, -hy, hy), clamp(v.z, -hz, hz));
+        n.subVectors(v, c).normalize();
+        pos.setXYZ(i, c.x + n.x * r, c.y + n.y * r, c.z + n.z * r);
+        nrm.setXYZ(i, n.x, n.y, n.z);
+      }
+      return g;
+    }
+
+    function normalizeItem(obj, target) {
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+      const inner = new THREE.Group();
+      inner.add(obj);
+      obj.position.sub(c);
+      inner.scale.setScalar(target / Math.max(size.x, size.y, size.z));
+      const outer = new THREE.Group();
+      outer.add(inner);
+      return outer;
+    }
+
+    // ==========================================
+    // 3. BOÎTE CADEAU (contour noir bien lisible)
+    // ==========================================
+    function buildGiftBox() {
+      const root = new THREE.Group();
+      const mats = [];
+      const outlines = [];
+
+      const boxMat = toonMat(0xe11d48, { transparent: true, opacity: 1 });
+      const ribMat = toonMat(0xf59e0b, { transparent: true, opacity: 1 });
+      mats.push(boxMat, ribMat);
+
+      const base = new THREE.Mesh(roundedBox(1.12, 0.80, 1.12, 0.14, 10), boxMat);
+      base.position.y = 0.40;
+      addInkOutline(base, 0.048, outlines);
+      root.add(base);
+
+      const bRib1 = new THREE.Mesh(roundedBox(0.20, 0.81, 1.14, 0.02, 4), ribMat);
+      bRib1.position.y = 0.40;
+      addInkOutline(bRib1, 0.045, outlines);
+
+      const bRib2 = new THREE.Mesh(roundedBox(1.14, 0.81, 0.20, 0.02, 4), ribMat);
+      bRib2.position.y = 0.40;
+      addInkOutline(bRib2, 0.045, outlines);
+      root.add(bRib1, bRib2);
+
+      const lidGroup = new THREE.Group();
+      lidGroup.position.y = 0.78;
+
+      const lid = new THREE.Mesh(roundedBox(1.22, 0.24, 1.22, 0.08, 8), boxMat);
+      lid.position.y = 0.12;
+      addInkOutline(lid, 0.045, outlines);
+      lidGroup.add(lid);
+
+      const lRib1 = new THREE.Mesh(roundedBox(0.205, 0.25, 1.24, 0.02, 4), ribMat);
+      lRib1.position.y = 0.12;
+      addInkOutline(lRib1, 0.045, outlines);
+
+      const lRib2 = new THREE.Mesh(roundedBox(1.24, 0.25, 0.205, 0.02, 4), ribMat);
+      lRib2.position.y = 0.12;
+      addInkOutline(lRib2, 0.045, outlines);
+      lidGroup.add(lRib1, lRib2);
+
+      // Nœud en image à une face (plan texturé avec contour noir) au-dessus du couvercle
+      const bowCv = document.createElement('canvas');
+      bowCv.width = 256; bowCv.height = 192;
+      const bctx = bowCv.getContext('2d');
+      bctx.clearRect(0, 0, 256, 192);
+      bctx.save();
+      bctx.translate(128, 102);
+
+      // Rubans inférieurs
+      bctx.fillStyle = '#f59e0b';
+      bctx.strokeStyle = '#050507';
+      bctx.lineWidth = 10;
+      bctx.lineJoin = 'round';
+      [[-1, 0.45], [1, -0.45]].forEach(([dir, ang]) => {
+        bctx.save();
+        bctx.rotate(ang);
+        bctx.beginPath();
+        bctx.moveTo(0, 0);
+        bctx.lineTo(dir * 58, 66);
+        bctx.lineTo(dir * 26, 74);
+        bctx.lineTo(0, 14);
+        bctx.closePath();
+        bctx.fill();
+        bctx.stroke();
+        bctx.restore();
+      });
+
+      // Boucles gauche et droite du nœud
+      [-1, 1].forEach(dir => {
+        bctx.beginPath();
+        bctx.ellipse(dir * 54, -4, 46, 30, dir * -0.28, 0, Math.PI * 2);
+        bctx.fillStyle = '#fbbf24';
+        bctx.fill();
+        bctx.stroke();
+      });
+
+      // Nœud central
+      bctx.beginPath();
+      bctx.roundRect(-22, -22, 44, 38, 10);
+      bctx.fillStyle = '#f59e0b';
+      bctx.fill();
+      bctx.stroke();
+
+      bctx.restore();
+      const bowTex = new THREE.CanvasTexture(bowCv);
+      bowTex.encoding = THREE.sRGBEncoding;
+      const bowMat = new THREE.MeshBasicMaterial({ map: bowTex, transparent: true, alphaTest: 0.1, side: THREE.FrontSide });
+      const bow = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.50), bowMat);
+      bow.position.set(0, 0.42, 0.04);
+      bow.rotation.x = -0.55;
+      lidGroup.add(bow);
+      root.add(lidGroup);
+
+      return { root, lidGroup, base, mats, outlines };
+    }
+
+    // ==========================================
+    // 4. T-SHIRT SIMPLE À MANCHES LONGUES (cel-shading + contour noir)
+    // ==========================================
+    function buildTop() {
+      const g = new THREE.Group();
+      const shirtMat = toonMat(0xffffff);
+      const cuffMat = toonMat(0xf1f5f9);
+      const collarMat = toonMat(0xe2e8f0);
+
+      // Buste simple du t-shirt
+      const torso = new THREE.Mesh(roundedBox(0.88, 1.06, 0.34, 0.08, 8), shirtMat);
+      torso.position.set(0, 0.02, 0);
+      addInkOutline(torso, 0.045);
+      g.add(torso);
+
+      // Col rond simple en haut
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.045, 8, 18).rotateX(Math.PI / 2), collarMat);
+      collar.position.set(0, 0.54, 0.02);
+      addInkOutline(collar, 0.07);
+      g.add(collar);
+
+      // Manches longues simples à gauche et à droite
+      [-1, 1].forEach(side => {
+        const armGroup = new THREE.Group();
+        armGroup.position.set(side * 0.56, 0.38, 0);
+        armGroup.rotation.z = side * -0.22;
+
+        const sleeve = new THREE.Mesh(roundedBox(0.24, 0.96, 0.24, 0.07, 8), shirtMat);
+        sleeve.position.set(0, -0.42, 0);
+        addInkOutline(sleeve, 0.05);
+        armGroup.add(sleeve);
+
+        const cuff = new THREE.Mesh(roundedBox(0.25, 0.11, 0.25, 0.03, 6), cuffMat);
+        cuff.position.set(0, -0.88, 0);
+        addInkOutline(cuff, 0.055);
+        armGroup.add(cuff);
+
+        g.add(armGroup);
+      });
+
+      g.rotation.y = 0.22;
+      return g;
+    }
+
+    // ==========================================
+    // 5. VIDÉOPROJECTEUR (contour noir marqué)
+    // ==========================================
+    function buildProjector() {
+      const g = new THREE.Group();
+      const bodyMat = toonMat(0x1e293b);
+      const topMat = toonMat(0xf8fafc);
+      const darkMat = toonMat(0x0f172a);
+      const cyanMat = toonMat(0x0ea5e9);
+      const yellowMat = toonMat(0xeab308);
+      const redMat = toonMat(0xe11d48);
+
+      const body = new THREE.Mesh(roundedBox(1.48, 0.54, 1.08, 0.12, 10), bodyMat);
+      addInkOutline(body, 0.045);
+      g.add(body);
+
+      const cap = new THREE.Mesh(roundedBox(1.52, 0.28, 1.02, 0.10, 8), topMat);
+      cap.position.set(0, 0.30, -0.02);
+      addInkOutline(cap, 0.045);
+      g.add(cap);
+
+      [[-0.52, -0.38], [0.52, -0.38], [-0.52, 0.38], [0.52, 0.38]].forEach(([x, z]) => {
+        const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.08, 10), darkMat);
+        foot.position.set(x, -0.30, z);
+        addInkOutline(foot, 0.08);
+        g.add(foot);
+      });
+
+      const lensGroup = new THREE.Group();
+      lensGroup.position.set(0.24, 0.0, 0.54);
+
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.22, 18).rotateX(Math.PI / 2), darkMat);
+      addInkOutline(barrel, 0.065);
+      lensGroup.add(barrel);
+
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.03, 8, 20), yellowMat);
+      ring.position.z = 0.11;
+      addInkOutline(ring, 0.08);
+      lensGroup.add(ring);
+
+      const glass = new THREE.Mesh(new THREE.CircleGeometry(0.21, 18), cyanMat);
+      glass.position.z = 0.115;
+      lensGroup.add(glass);
+
+      const shine = new THREE.Mesh(new THREE.CircleGeometry(0.055, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      shine.position.set(-0.07, 0.07, 0.12);
+      lensGroup.add(shine);
+
+      g.add(lensGroup);
+
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), redMat);
+      led.position.set(-0.44, 0.02, 0.54);
+      addInkOutline(led, 0.09);
+      g.add(led);
+
+      const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 12), cyanMat);
+      btn.position.set(-0.32, 0.45, -0.15);
+      addInkOutline(btn, 0.08);
+      g.add(btn);
+
+      g.rotation.y = 0.45;
+      return normalizeItem(g, 1.52);
+    }
+
+    // ==========================================
+    // 6. LETTRE POSTALE (contour noir marqué)
+    // ==========================================
+    function buildLetter() {
+      const g = new THREE.Group();
+      const cv = document.createElement('canvas');
+      cv.width = 512; cv.height = 340;
+      const ctx = cv.getContext('2d');
+
+      ctx.fillStyle = '#fff9eb';
+      ctx.fillRect(0, 0, 512, 340);
+
+      const sw = 18, gap = 12;
+      for (let x = -340; x < 600; x += (sw + gap) * 2) {
+        ctx.fillStyle = '#e11d48';
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + sw, 0); ctx.lineTo(x + sw - 16, 16); ctx.lineTo(x - 16, 16); ctx.fill();
+        ctx.fillRect(x, 324, sw, 16);
+
+        ctx.fillStyle = '#1d4ed8';
+        ctx.beginPath(); ctx.moveTo(x + sw + gap, 0); ctx.lineTo(x + sw * 2 + gap, 0); ctx.lineTo(x + sw * 2 + gap - 16, 16); ctx.lineTo(x + sw + gap - 16, 16); ctx.fill();
+        ctx.fillRect(x + sw + gap, 324, sw, 16);
+      }
+
+      ctx.strokeStyle = '#050507';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(0, 16); ctx.lineTo(512, 16);
+      ctx.moveTo(0, 324); ctx.lineTo(512, 324);
+      ctx.stroke();
+
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      [180, 215, 250].forEach((y, idx) => {
+        ctx.beginPath();
+        ctx.moveTo(130, y);
+        ctx.lineTo(idx === 2 ? 290 : 370, y);
+        ctx.stroke();
+      });
+
+      const frontTex = new THREE.CanvasTexture(cv);
+      frontTex.encoding = THREE.sRGBEncoding;
+
+      const frontMat = toonMat(0xffffff, { map: frontTex });
+      const backMat = toonMat(0xfef3c7);
+      const sealMat = toonMat(0xe11d48);
+
+      const body = new THREE.Mesh(roundedBox(1.50, 1.00, 0.08, 0.025, 6), [
+        backMat, backMat, backMat, backMat, frontMat, backMat
+      ]);
+      addInkOutline(body, 0.045);
+      g.add(body);
+
+      const flapShape = new THREE.Shape();
+      flapShape.moveTo(-0.72, 0.47);
+      flapShape.lineTo(0.72, 0.47);
+      flapShape.lineTo(0, -0.05);
+      flapShape.closePath();
+
+      const flapGeo = new THREE.ExtrudeGeometry(flapShape, { depth: 0.015, bevelEnabled: false });
+      const flap = new THREE.Mesh(flapGeo, backMat);
+      flap.position.set(0, 0, -0.055);
+      addInkOutline(flap, 0.045);
+      g.add(flap);
+
+      const stampBorder = new THREE.Mesh(roundedBox(0.24, 0.28, 0.015, 0.005, 4), toonMat(0xffffff));
+      stampBorder.position.set(0.54, 0.27, 0.045);
+      addInkOutline(stampBorder, 0.08);
+      g.add(stampBorder);
+
+      const stampFill = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.22), toonMat(0x0ea5e9));
+      stampFill.position.set(0.54, 0.27, 0.054);
+      g.add(stampFill);
+
+      const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.03, 16).rotateX(Math.PI / 2), sealMat);
+      seal.position.set(0, -0.03, -0.065);
+      addInkOutline(seal, 0.08);
+      g.add(seal);
+
+      g.rotation.y = 0.20;
+      g.rotation.x = -0.12;
+      return normalizeItem(g, 1.50);
+    }
+
+    // ==========================================
+    // 7. CADEAUX & OMBRE PLATE
+    // ==========================================
+    const giftsGroup = new THREE.Group();
+    scene.add(giftsGroup);
+
+    const flatShadowMat = new THREE.MeshBasicMaterial({ color: 0x050507, transparent: true, opacity: 0.14, depthWrite: false });
+    const flatShadowGeo = new THREE.CircleGeometry(0.72, 24);
+    flatShadowGeo.rotateX(-Math.PI / 2);
+
+    const gifts = GIFTS_CONFIG.map((cfg, i) => {
+      const group = new THREE.Group();
+      group.userData.giftIndex = i;
+
+      const box = buildGiftBox();
+      const boxHolder = new THREE.Group();
+      boxHolder.add(box.root);
+      group.add(boxHolder);
+
+      const builders = { top: buildTop, projector: buildProjector, letter: buildLetter };
+      let item = builders[cfg.item]();
+      if (cfg.item === 'top') item = normalizeItem(item, 1.50);
+
+      const itemHolder = new THREE.Group();
+      itemHolder.add(item);
+      itemHolder.position.y = 0.85;
+      itemHolder.scale.setScalar(0.0001);
+      itemHolder.visible = false;
+      group.add(itemHolder);
+
+      const blob = new THREE.Mesh(flatShadowGeo, flatShadowMat.clone());
+      blob.position.y = 0.002;
+      blob.raycast = () => {};
+      group.add(blob);
+
+      giftsGroup.add(group);
+      return {
+        cfg, index: i, group, boxHolder, box, item, itemHolder, blob,
+        openP: 0, openTarget: 0, inspP: 0, inspTarget: 0, wobble: 0,
+        spin: Math.random() * 6
+      };
+    });
+
+    // ==========================================
+    // 8. MISE EN PAGE & CAMÉRA
+    // ==========================================
+    const view = { mainPos: new THREE.Vector3(), mainTarget: new THREE.Vector3() };
+    function tanHalfH() { return Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect; }
+
+    function applyLayout() {
+      const portrait = camera.aspect < 1.0;
+      const spots = portrait ? [[-0.92, 0.65], [0.92, 0.65], [0, -1.05]] : [[-1.85, 0], [0, 0], [1.85, 0]];
+      gifts.forEach((g, i) => { g.group.position.set(spots[i][0], 0, spots[i][1]); });
+      const half = portrait ? 1.85 : 2.85;
+      const dist = Math.max(8.5, half / tanHalfH());
+      const dir = new THREE.Vector3(0, 0.58, 0.82).normalize();
+      view.mainTarget.set(0, 0.55, portrait ? -0.15 : 0);
+      view.mainPos.copy(view.mainTarget).addScaledVector(dir, dist);
+    }
+
+    function inspectCam(i) {
+      const t = gifts[i].group.position.clone().add(new THREE.Vector3(0, 0.88, 0));
+      const dist = Math.max(4.8, 1.25 / tanHalfH());
+      const pos = t.clone().add(new THREE.Vector3(0, 0.25, 1).normalize().multiplyScalar(dist));
+      return { pos, target: t };
+    }
+
+    function flyTo(pos, target, dur = 0.95) {
+      state.tween = { t: 0, dur, fp: camera.position.clone(), tp: pos.clone(), ft: controls.target.clone(), tt: target.clone() };
+      controls.enabled = false;
+    }
+
+    applyLayout();
+    camera.position.copy(view.mainPos);
+    controls.target.copy(view.mainTarget);
+    controls.update();
+
+    // ==========================================
+    // 9. UI & INTERACTIONS
+    // ==========================================
+    const $ = id => document.getElementById(id);
+    const show = (el, d = 'flex') => { el.classList.remove('hidden'); el.classList.add(d); };
+    const hide = (el, d = 'flex') => { el.classList.add('hidden'); el.classList.remove(d); };
+
+    const isUnlocked = i => state.bypassTime || Date.now() >= GIFTS_CONFIG[i].targetDate.getTime();
+
+    function fmtRemaining(ms) {
+      const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+      const p = n => String(n).padStart(2, '0');
+      return d > 0 ? `${d}j ${p(h)}h` : `${p(h)}h ${p(m)}m ${p(sec)}s`;
+    }
+
+    function updateTimers() {
+      GIFTS_CONFIG.forEach((cfg, i) => {
+        const card = $('card-' + i), timer = $('timer-' + i), lock = $('lock-icon-' + i);
+        const un = isUnlocked(i), opened = gifts[i].openTarget === 1;
+        card.classList.toggle('unlocked', un);
+        lock.textContent = !un ? '[verrou]' : '[cadeau]';
+        timer.textContent = !un ? fmtRemaining(cfg.targetDate.getTime() - Date.now()) : opened ? 'Revoir' : 'Ouvrir';
+      });
+      $('key-icon-svg').classList.toggle('text-rose-600', state.bypassTime);
+      $('reset-time-wrapper').classList.toggle('hidden', !state.bypassTime);
+    }
+    setInterval(updateTimers, 1000);
+
+    function wobbleGift(i) {
+      gifts[i].wobble = 1;
+      $('card-' + i).animate([
+        { transform: 'translateX(0)' }, { transform: 'translateX(-4px)' },
+        { transform: 'translateX(4px)' }, { transform: 'translateX(0)' }
+      ], { duration: 260 });
+    }
+
+    function getGiftScreenOrigin(i) {
+      const g = gifts[i];
+      if (!g) return { x: innerWidth * 0.5, y: innerHeight * 0.5 };
+      const worldPos = g.group.position.clone().add(new THREE.Vector3(0, 0.55, 0));
+      const proj = worldPos.project(camera);
+      return {
+        x: (proj.x * 0.5 + 0.5) * innerWidth,
+        y: (-proj.y * 0.5 + 0.5) * innerHeight
+      };
+    }
+
+    function spawnHeartBurst(i) {
+      const layer = $('heart-burst-layer');
+      if (!layer) return;
+      const origin = getGiftScreenOrigin(i);
+      const count = 14;
+      for (let k = 0; k < count; k++) {
+        const el = document.createElement('span');
+        el.className = 'burst-heart';
+        el.textContent = '♥';
+        const angle = (Math.PI * 2 * k) / count + (Math.random() - 0.5) * 0.35;
+        const dist = 65 + Math.random() * 85;
+        const dx = Math.cos(angle) * dist;
+        const dy = Math.sin(angle) * dist - 22;
+        const rot = (Math.random() - 0.5) * 60;
+        el.style.setProperty('--ox', origin.x.toFixed(1) + 'px');
+        el.style.setProperty('--oy', origin.y.toFixed(1) + 'px');
+        el.style.setProperty('--dx', dx.toFixed(1) + 'px');
+        el.style.setProperty('--dy', dy.toFixed(1) + 'px');
+        el.style.setProperty('--rot', rot.toFixed(1) + 'deg');
+        el.style.fontSize = (16 + Math.random() * 10).toFixed(0) + 'px';
+        layer.appendChild(el);
+        setTimeout(() => el.remove(), 900);
+      }
+    }
+
+    function openGift(i) {
+      if (state.active !== null) return;
+      if (!isUnlocked(i)) { wobbleGift(i); return; }
+      const g = gifts[i];
+      const alreadyOpened = g.openTarget === 1;
+      state.active = i;
+      g.openTarget = 1; g.inspTarget = 1;
+      if (!alreadyOpened) {
+        spawnHeartBurst(i);
+      }
+      $('inspect-badge').textContent = g.cfg.badge;
+      $('inspect-title').textContent = g.cfg.title;
+      hide($('gifts-ui')); show($('inspect-ui'));
+      const c = inspectCam(i);
+      flyTo(c.pos, c.target, 0.95);
+      updateTimers();
+    }
+
+    function closeGift() {
+      if (state.active === null) return;
+      gifts[state.active].inspTarget = 0;
+      state.active = null;
+      hide($('inspect-ui')); show($('gifts-ui'));
+      flyTo(view.mainPos, view.mainTarget, 0.85);
+      updateTimers();
+    }
+
+    GIFTS_CONFIG.forEach((_, i) => $('card-' + i).addEventListener('click', () => openGift(i)));
+    $('back-to-gifts-btn').addEventListener('click', closeGift);
+
+    const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    let downInfo = null;
+    const dom = renderer.domElement;
+    dom.addEventListener('pointerdown', e => { downInfo = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    dom.addEventListener('pointerup', e => {
+      if (!downInfo) return;
+      const moved = Math.hypot(e.clientX - downInfo.x, e.clientY - downInfo.y), dt = performance.now() - downInfo.t;
+      downInfo = null;
+      if (moved < 8 && dt < 450 && state.active === null) {
+        const r = dom.getBoundingClientRect();
+        ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        raycaster.setFromCamera(ndc, camera);
+        const hits = raycaster.intersectObjects(giftsGroup.children, true);
+        for (const h of hits) {
+          let o = h.object;
+          if (!o.visible) continue;
+          while (o && o.userData.giftIndex === undefined) o = o.parent;
+          if (o && o.visible) { openGift(o.userData.giftIndex); return; }
+        }
+      }
+    });
+
+    const modal = $('code-modal'), input = $('code-input');
+    const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+    $('open-code-modal-btn').addEventListener('click', () => { show(modal); setTimeout(() => input.focus(), 50); });
+    modal.addEventListener('click', e => { if (e.target === modal) { hide(modal); input.value = ''; } });
+    $('code-form').addEventListener('submit', e => {
+      e.preventDefault();
+      if (norm(input.value) === norm(SECRET_CODE)) {
+        state.bypassTime = true; input.value = ''; hide(modal); updateTimers();
+      } else {
+        input.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 220 });
+      }
+    });
+    $('reset-time-btn').addEventListener('click', () => {
+      state.bypassTime = false;
+      if (state.active !== null && !isUnlocked(state.active)) closeGift();
+      gifts.forEach((g, i) => { if (!isUnlocked(i)) { g.openTarget = 0; g.inspTarget = 0; } });
+      hide(modal); updateTimers();
+    });
+
+    // ==========================================
+    // 10. BOUCLE D'ANIMATION
+    // ==========================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+
+      if (state.tween) {
+        const tw = state.tween; tw.t += dt / tw.dur;
+        const k = easeInOut(Math.min(tw.t, 1));
+        camera.position.lerpVectors(tw.fp, tw.tp, k);
+        controls.target.lerpVectors(tw.ft, tw.tt, k);
+        if (tw.t >= 1) { state.tween = null; controls.enabled = true; }
+      }
+      controls.update();
+
+      let focus = 0, focusIdx = -1;
+      gifts.forEach((g, i) => { if (g.inspP > focus) { focus = g.inspP; focusIdx = i; } });
+
+      gifts.forEach((g, i) => {
+        const others = i === focusIdx ? 1 : 1 - smooth(focus * 1.25);
+        g.group.scale.setScalar(Math.max(0.0001, others));
+        g.group.visible = others > 0.01;
+
+        g.openP = moveToward(g.openP, g.openTarget, dt / 1.05);
+        g.inspP = moveToward(g.inspP, g.inspTarget, dt / 0.8);
+        g.wobble = Math.max(0, g.wobble - dt * 2.2);
+
+        const e = easeInOut(g.openP);
+        const boxAlpha = 1 - smooth((g.openP - 0.25) / 0.4);
+        const float = Math.sin(t * 2.2 + i * 1.7) * 0.03;
+        const un = isUnlocked(i) && g.openTarget === 0;
+
+        g.boxHolder.visible = boxAlpha > 0.02;
+        g.box.lidGroup.position.y = 0.78 + e * 1.2;
+        g.box.lidGroup.rotation.z = e * 0.5;
+        g.box.mats.forEach(m => { m.opacity = boxAlpha; });
+        g.box.outlines.forEach(o => { o.visible = boxAlpha > 0.35; });
+
+        const pulse = un ? 1 + Math.sin(t * 4.5 + i) * 0.03 : 1;
+        g.boxHolder.scale.setScalar((1 - 0.12 * e) * pulse);
+        g.boxHolder.position.y = float * (1 - e);
+        g.boxHolder.rotation.y = Math.sin(t * 0.8 + i * 2) * 0.15 + (g.wobble ? Math.sin(t * 45) * 0.16 * g.wobble : 0);
+        g.boxHolder.rotation.z = g.wobble ? Math.sin(t * 40) * 0.08 * g.wobble : 0;
+
+        const ip = easeOutBack(smooth((g.openP - 0.3) / 0.65));
+        const sc = Math.max(0.0001, ip * lerp(0.76, 1.0, smooth(g.inspP)));
+        g.itemHolder.visible = g.openP > 0.32;
+        g.itemHolder.scale.setScalar(sc);
+        g.itemHolder.position.y = lerp(0.82, 0.96, smooth(g.inspP)) + Math.sin(t * 2.0 + i) * 0.035;
+
+        if (state.active !== i) { g.spin += dt * 0.65; g.itemHolder.rotation.y = g.spin; }
+        else { g.spin = g.itemHolder.rotation.y; }
+
+        const bs = lerp(1, 1.18, e);
+        g.blob.scale.set(bs, bs, bs);
+        g.blob.material.opacity = lerp(0.14, 0.08, e);
+      });
+
+      renderer.render(scene, camera);
+    }
+
+    function onResize() {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      applyLayout();
+      if (state.active !== null) {
+        const c = inspectCam(state.active);
+        if (!state.tween) { camera.position.copy(c.pos); controls.target.copy(c.target); }
+      } else if (!state.tween) {
+        camera.position.copy(view.mainPos); controls.target.copy(view.mainTarget);
+      }
+    }
+    addEventListener('resize', onResize);
+
+    updateTimers();
+    animate();
+  </script>
+</body>
+</html>
