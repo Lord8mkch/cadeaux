@@ -131,7 +131,6 @@
   <div id="canvas-container"></div>
   <div id="heart-burst-layer" aria-hidden="true"></div>
 
-
   <div class="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between px-4 pt-4 pb-5 sm:px-6 sm:pt-6 sm:pb-6">
 
     <!-- Bouton code simplifié -->
@@ -147,7 +146,7 @@
     <div id="inspect-ui" class="hidden w-full max-w-md mx-auto flex-col items-center pointer-events-auto">
       <div class="toon-btn rounded-full px-3.5 py-1.5 flex items-center gap-2.5">
         <span id="inspect-badge" class="font-comic text-xs font-bold text-rose-600">10 Déc.</span>
-        <span id="inspect-title" class="font-comic font-bold text-sm text-zinc-900">Amara top brandy melville ( blanc )</span>
+        <span id="inspect-title" class="font-comic font-bold text-sm text-zinc-900">pavé</span>
         <button id="back-to-gifts-btn" type="button" aria-label="Retour" class="w-7 h-7 rounded-full bg-zinc-900 text-white flex items-center justify-center active:scale-90 transition">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -156,32 +155,24 @@
       </div>
     </div>
 
-    <!-- 3 boutons cadeaux simplifiés -->
+    <!-- 2 boutons cadeaux simplifiés (10 Déc. pavé & 25 Déc. vidéoproj) -->
     <footer id="gifts-ui" class="w-full max-w-md mx-auto flex flex-col items-center pointer-events-auto">
-      <div class="grid grid-cols-3 gap-2 w-full">
+      <div class="grid grid-cols-2 gap-3 w-full max-w-xs">
 
-        <button id="card-0" data-index="0" type="button" class="gift-card rounded-xl px-2.5 py-2 flex flex-col items-center text-center">
+        <button id="card-0" data-index="0" type="button" class="gift-card rounded-xl px-3 py-2.5 flex flex-col items-center text-center">
           <div class="flex items-center justify-between w-full mb-1">
-            <span class="font-comic text-[11px] font-bold text-rose-600">10 Déc.</span>
+            <span class="font-comic text-xs font-bold text-rose-600">10 Déc.</span>
             <span id="lock-icon-0" class="text-[11px]">[verrou]</span>
           </div>
           <div id="timer-0" class="font-comic font-bold text-xs text-zinc-900 tabular-nums leading-none">--j --h</div>
         </button>
 
-        <button id="card-1" data-index="1" type="button" class="gift-card rounded-xl px-2.5 py-2 flex flex-col items-center text-center">
+        <button id="card-1" data-index="1" type="button" class="gift-card rounded-xl px-3 py-2.5 flex flex-col items-center text-center">
           <div class="flex items-center justify-between w-full mb-1">
-            <span class="font-comic text-[11px] font-bold text-amber-600">25 Déc.</span>
+            <span class="font-comic text-xs font-bold text-amber-600">25 Déc.</span>
             <span id="lock-icon-1" class="text-[11px]">[verrou]</span>
           </div>
           <div id="timer-1" class="font-comic font-bold text-xs text-zinc-900 tabular-nums leading-none">--j --h</div>
-        </button>
-
-        <button id="card-2" data-index="2" type="button" class="gift-card rounded-xl px-2.5 py-2 flex flex-col items-center text-center">
-          <div class="flex items-center justify-between w-full mb-1">
-            <span class="font-comic text-[11px] font-bold text-emerald-600">31 Déc.</span>
-            <span id="lock-icon-2" class="text-[11px]">[verrou]</span>
-          </div>
-          <div id="timer-2" class="font-comic font-bold text-xs text-zinc-900 tabular-nums leading-none">--j --h</div>
         </button>
 
       </div>
@@ -203,15 +194,14 @@
 
   <script>
     /**
-     * Calendrier Surprise — Fond blanc + Cel-Shading & Contour noir bien marqué
+     * Calendrier Surprise — 2 cadeaux : 10 Déc. (pavé) & 25 Déc. (vidéoprojecteur)
      */
 
     const SECRET_CODE = 'coeur';
 
     const GIFTS_CONFIG = [
-      { id: 0, badge: '10 Déc.', targetDate: new Date('2026-12-10T00:00:00'), title: 'Amara top brandy melville ( blanc )', item: 'top' },
-      { id: 1, badge: '25 Déc.', targetDate: new Date('2026-12-25T00:00:00'), title: 'video proj H1 Happrun 1080p', item: 'projector' },
-      { id: 2, badge: '31 Déc.', targetDate: new Date('2026-12-31T00:00:00'), title: 'pavé', item: 'letter' }
+      { id: 0, badge: '10 Déc.', targetDate: new Date('2026-12-10T00:00:00'), title: 'pavé', item: 'letter' },
+      { id: 1, badge: '25 Déc.', targetDate: new Date('2026-12-25T00:00:00'), title: 'video proj H1 Happrun 1080p', item: 'projector' }
     ];
 
     const state = { bypassTime: false, active: null, tween: null };
@@ -238,7 +228,6 @@
     renderer.outputEncoding = THREE.sRGBEncoding;
     container.appendChild(renderer.domElement);
 
-    // Lumière abaissée mais avec un contraste fort pour des ombres cel-shading nettes sur fond blanc
     const hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x334155, 0.42);
     scene.add(hemiLight);
 
@@ -265,7 +254,6 @@
       const c = document.createElement('canvas');
       c.width = 4; c.height = 1;
       const ctx = c.getContext('2d');
-      // 3 paliers nets : ombre marquée, ton moyen, lumière vive
       ctx.fillStyle = '#47475e'; ctx.fillRect(0, 0, 1, 1);
       ctx.fillStyle = '#c4c8d8'; ctx.fillRect(1, 0, 1, 1);
       ctx.fillStyle = '#ffffff'; ctx.fillRect(2, 0, 2, 1);
@@ -291,7 +279,6 @@
       });
     }
 
-    // Contour noir épais et régulier autour de chaque volume
     function addInkOutline(mesh, thickness = 0.042, trackList = null) {
       const outline = new THREE.Mesh(mesh.geometry, outlineMat);
       outline.scale.set(1 + thickness, 1 + thickness, 1 + thickness);
@@ -331,7 +318,7 @@
     }
 
     // ==========================================
-    // 3. BOÎTE CADEAU (contour noir bien lisible)
+    // 3. BOÎTE CADEAU
     // ==========================================
     function buildGiftBox() {
       const root = new THREE.Group();
@@ -373,7 +360,7 @@
       addInkOutline(lRib2, 0.045, outlines);
       lidGroup.add(lRib1, lRib2);
 
-      // Nœud en image à une face (plan texturé avec contour noir) au-dessus du couvercle
+      // Nœud en image à une face
       const bowCv = document.createElement('canvas');
       bowCv.width = 256; bowCv.height = 192;
       const bctx = bowCv.getContext('2d');
@@ -381,7 +368,6 @@
       bctx.save();
       bctx.translate(128, 102);
 
-      // Rubans inférieurs
       bctx.fillStyle = '#f59e0b';
       bctx.strokeStyle = '#050507';
       bctx.lineWidth = 10;
@@ -400,7 +386,6 @@
         bctx.restore();
       });
 
-      // Boucles gauche et droite du nœud
       [-1, 1].forEach(dir => {
         bctx.beginPath();
         bctx.ellipse(dir * 54, -4, 46, 30, dir * -0.28, 0, Math.PI * 2);
@@ -409,7 +394,6 @@
         bctx.stroke();
       });
 
-      // Nœud central
       bctx.beginPath();
       bctx.roundRect(-22, -22, 44, 38, 10);
       bctx.fillStyle = '#f59e0b';
@@ -430,51 +414,7 @@
     }
 
     // ==========================================
-    // 4. T-SHIRT SIMPLE À MANCHES LONGUES (cel-shading + contour noir)
-    // ==========================================
-    function buildTop() {
-      const g = new THREE.Group();
-      const shirtMat = toonMat(0xffffff);
-      const cuffMat = toonMat(0xf1f5f9);
-      const collarMat = toonMat(0xe2e8f0);
-
-      // Buste simple du t-shirt
-      const torso = new THREE.Mesh(roundedBox(0.88, 1.06, 0.34, 0.08, 8), shirtMat);
-      torso.position.set(0, 0.02, 0);
-      addInkOutline(torso, 0.045);
-      g.add(torso);
-
-      // Col rond simple en haut
-      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.045, 8, 18).rotateX(Math.PI / 2), collarMat);
-      collar.position.set(0, 0.54, 0.02);
-      addInkOutline(collar, 0.07);
-      g.add(collar);
-
-      // Manches longues simples à gauche et à droite
-      [-1, 1].forEach(side => {
-        const armGroup = new THREE.Group();
-        armGroup.position.set(side * 0.56, 0.38, 0);
-        armGroup.rotation.z = side * -0.22;
-
-        const sleeve = new THREE.Mesh(roundedBox(0.24, 0.96, 0.24, 0.07, 8), shirtMat);
-        sleeve.position.set(0, -0.42, 0);
-        addInkOutline(sleeve, 0.05);
-        armGroup.add(sleeve);
-
-        const cuff = new THREE.Mesh(roundedBox(0.25, 0.11, 0.25, 0.03, 6), cuffMat);
-        cuff.position.set(0, -0.88, 0);
-        addInkOutline(cuff, 0.055);
-        armGroup.add(cuff);
-
-        g.add(armGroup);
-      });
-
-      g.rotation.y = 0.22;
-      return g;
-    }
-
-    // ==========================================
-    // 5. VIDÉOPROJECTEUR (contour noir marqué)
+    // 4. VIDÉOPROJECTEUR
     // ==========================================
     function buildProjector() {
       const g = new THREE.Group();
@@ -538,7 +478,7 @@
     }
 
     // ==========================================
-    // 6. LETTRE POSTALE (contour noir marqué)
+    // 5. PAVÉ (LETTRE POSTALE)
     // ==========================================
     function buildLetter() {
       const g = new THREE.Group();
@@ -621,7 +561,7 @@
     }
 
     // ==========================================
-    // 7. CADEAUX & OMBRE PLATE
+    // 6. CADEAUX & OMBRE PLATE
     // ==========================================
     const giftsGroup = new THREE.Group();
     scene.add(giftsGroup);
@@ -639,9 +579,8 @@
       boxHolder.add(box.root);
       group.add(boxHolder);
 
-      const builders = { top: buildTop, projector: buildProjector, letter: buildLetter };
-      let item = builders[cfg.item]();
-      if (cfg.item === 'top') item = normalizeItem(item, 1.50);
+      const builders = { projector: buildProjector, letter: buildLetter };
+      const item = builders[cfg.item]();
 
       const itemHolder = new THREE.Group();
       itemHolder.add(item);
@@ -664,19 +603,19 @@
     });
 
     // ==========================================
-    // 8. MISE EN PAGE & CAMÉRA
+    // 7. MISE EN PAGE & CAMÉRA (2 cadeaux côte à côte)
     // ==========================================
     const view = { mainPos: new THREE.Vector3(), mainTarget: new THREE.Vector3() };
     function tanHalfH() { return Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect; }
 
     function applyLayout() {
       const portrait = camera.aspect < 1.0;
-      const spots = portrait ? [[-0.92, 0.65], [0.92, 0.65], [0, -1.05]] : [[-1.85, 0], [0, 0], [1.85, 0]];
+      const spots = portrait ? [[-0.95, 0], [0.95, 0]] : [[-1.30, 0], [1.30, 0]];
       gifts.forEach((g, i) => { g.group.position.set(spots[i][0], 0, spots[i][1]); });
-      const half = portrait ? 1.85 : 2.85;
-      const dist = Math.max(8.5, half / tanHalfH());
+      const half = portrait ? 1.85 : 2.35;
+      const dist = Math.max(8.2, half / tanHalfH());
       const dir = new THREE.Vector3(0, 0.58, 0.82).normalize();
-      view.mainTarget.set(0, 0.55, portrait ? -0.15 : 0);
+      view.mainTarget.set(0, 0.55, 0);
       view.mainPos.copy(view.mainTarget).addScaledVector(dir, dist);
     }
 
@@ -698,7 +637,7 @@
     controls.update();
 
     // ==========================================
-    // 9. UI & INTERACTIONS
+    // 8. UI & INTERACTIONS
     // ==========================================
     const $ = id => document.getElementById(id);
     const show = (el, d = 'flex') => { el.classList.remove('hidden'); el.classList.add(d); };
@@ -841,7 +780,7 @@
     });
 
     // ==========================================
-    // 10. BOUCLE D'ANIMATION
+    // 9. BOUCLE D'ANIMATION
     // ==========================================
     const clock = new THREE.Clock();
 
